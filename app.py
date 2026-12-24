@@ -1,3 +1,4 @@
+import json
 import os
 import time
 import pandas as pd
@@ -37,7 +38,13 @@ def get_embedding_model() -> str:
         pass
     return "text-embedding-004"
 
-AVAILABLE_EMBEDDING_MODEL = get_embedding_model()
+# Policy vectors calculated once and saved, so starting the app needs no API requests
+SAVED_VECTORS = None
+if os.path.exists("policy_embeddings.json"):
+    with open("policy_embeddings.json", encoding="utf-8") as f:
+        SAVED_VECTORS = json.load(f)
+
+AVAILABLE_EMBEDDING_MODEL = SAVED_VECTORS["model"] if SAVED_VECTORS else get_embedding_model()
 
 # ------------------------------------------------------------------
 # 1. ChromaDB Compatible Embedding Function
@@ -104,7 +111,10 @@ def init_data_and_db():
         metadatas.append({"title": title, "department": dept, "category": cat})
         ids.append(f"policy_{idx}")
         
-    collection.add(documents=documents, metadatas=metadatas, ids=ids)
+    if SAVED_VECTORS and SAVED_VECTORS["documents"] == documents:
+        collection.add(documents=documents, metadatas=metadatas, ids=ids, embeddings=SAVED_VECTORS["embeddings"])
+    else:
+        collection.add(documents=documents, metadatas=metadatas, ids=ids)
     return collection, df
 
 collection, df = init_data_and_db()
